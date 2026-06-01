@@ -32,12 +32,14 @@ DESCRIPTION :
 
 #include <Preferences.h>
 
+#include <PZEM004Tv30.h>
+
 // =========================================================
 // SERIAL COMMUNICATION
 // =========================================================
 
 HardwareSerial masterSerial(2);
-HardwareSerial gpsSerial(1);
+HardwareSerial sensorSerial(1);
 
 // =========================================================
 // DEVICE INSTANCES
@@ -71,7 +73,7 @@ static const uint32_t STATE_REFRESH_INTERVAL_MS  = 5000;
 // SERVER CONFIGURATION
 // =========================================================
 
-static const char* SERVER_BASE_URL = "http://10.10.0.79:3000/api/device/";
+static const char* SERVER_BASE_URL = "http://pju.biz.id/api/device/";
 
 static const char* API_KEY = "LPJU_IOT_2026";
 
@@ -84,6 +86,8 @@ static const char* FIRMWARE_VERSION = "1.0.0";
 static const uint32_t TELEMETRY_INTERVAL_MS = 5000;
 
 unsigned long lastTelemetryMillis = 0;
+
+static const uint32_t PZEM_INTERVAL_MS = 5000;
 
 // =========================================================
 // PIN CONFIGURATION
@@ -101,6 +105,12 @@ static const uint8_t GPS_TX_PIN = 13;
 static const uint8_t I2C_SDA_PIN = 21;
 static const uint8_t I2C_SCL_PIN = 22;
 
+// PZEM UART
+static const uint8_t PZEM_RX_PIN = 16;
+static const uint8_t PZEM_TX_PIN = 17;
+
+PZEM004Tv30 pzem(sensorSerial,PZEM_RX_PIN,PZEM_TX_PIN);
+
 // =========================================================
 // MODE CONFIGURATION
 // =========================================================
@@ -111,7 +121,15 @@ enum ControlMode
     MODE_MANUAL
 };
 
+enum SensorMode
+{
+    MODE_NONE,
+    MODE_GPS,
+    MODE_PZEM
+};
+
 ControlMode currentControlMode = MODE_SCHEDULE;
+SensorMode currentSensorMode = MODE_NONE;
 
 // =========================================================
 // SCHEDULE CONFIGURATION
@@ -165,6 +183,13 @@ unsigned long lastStateRefreshMillis = 0;
 
 int lcdPageIndex       = 0;
 int previousSlaveCount = -1;
+
+float voltageValue = 0;
+float currentValue = 0;
+float powerValue   = 0;
+float energyValue  = 0;
+
+unsigned long lastPzemMillis = 0;
 
 // =========================================================
 // FUNCTION DECLARATIONS
@@ -463,17 +488,80 @@ void updateCurrentTime()
 }
 
 // =========================================================
+// PZEM FUNCTIONS
+// =========================================================
+
+void switchToPZEM()
+{
+    if (currentSensorMode == MODE_PZEM)
+    {
+        return;
+    }
+
+    sensorSerial.end();
+
+    sensorSerial.begin(
+        9600,
+        SERIAL_8N1,
+        PZEM_RX_PIN,
+        PZEM_TX_PIN
+    );
+
+    currentSensorMode = MODE_PZEM;
+
+    delay(100);
+}
+
+void updatePZEMData()
+{
+    switchToPZEM();
+
+    voltageValue = pzem.voltage();
+    currentValue = pzem.current();
+    powerValue   = pzem.power();
+    energyValue  = pzem.energy();
+
+    if (isnan(voltageValue)) voltageValue = 0;
+    if (isnan(currentValue)) currentValue = 0;
+    if (isnan(powerValue)) powerValue = 0;
+    if (isnan(energyValue)) energyValue = 0;
+}
+
+// =========================================================
 // GPS FUNCTIONS
 // =========================================================
+
+void switchToGPS()
+{
+    if (currentSensorMode == MODE_GPS)
+    {
+        return;
+    }
+
+    sensorSerial.end();
+
+    sensorSerial.begin(
+        9600,
+        SERIAL_8N1,
+        GPS_RX_PIN,
+        GPS_TX_PIN
+    );
+
+    currentSensorMode = MODE_GPS;
+
+    delay(100);
+}
 
 /**
  * Read and update GPS coordinates.
  */
 void updateGPSData()
 {
-    while (gpsSerial.available())
+    switchToGPS();
+  
+    while (sensorSerial.available())
     {
-        gps.encode(gpsSerial.read());
+        gps.encode(sensorSerial.read());
     }
 
     if (gps.location.isValid())
@@ -1114,12 +1202,10 @@ void sendTelemetry()
     // PZEM PLACEHOLDER
     // =========================================
 
-    doc["timestamp"] = 0;
-
-    doc["voltage"] = 0;
-    doc["current"] = 0;
-    doc["power"]   = 0;
-    doc["energy"]  = 0;
+    doc["voltage"] = voltageValue;
+    doc["current"] = currentValue;
+    doc["power"]   = powerValue;
+    doc["energy"]  = energyValue;
 
     // =========================================
     // RTC
@@ -1252,17 +1338,6 @@ void setup()
     );
 
     // =====================================================
-    // GPS UART INITIALIZATION
-    // =====================================================
-
-    gpsSerial.begin(
-        9600,
-        SERIAL_8N1,
-        GPS_RX_PIN,
-        GPS_TX_PIN
-    );
-
-    // =====================================================
     // RTC INITIALIZATION
     // =====================================================
 
@@ -1304,6 +1379,12 @@ void loop()
     updateCurrentTime();
 
     updateGPSData();
+
+    if (millis() - lastPzemMillis >= PZEM_INTERVAL_MS)
+    {
+        lastPzemMillis = millis();
+        updatePZEMData();
+    }
 
     checkSlaveTimeout();
 
