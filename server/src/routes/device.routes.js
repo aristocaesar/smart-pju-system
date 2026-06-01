@@ -1,10 +1,10 @@
-import express from 'express';
+import express from "express";
 
-import deviceController from '../controllers/device.controller.js';
+import deviceController from "../controllers/device.controller.js";
 
-import response from '../utils/response.js';
+import response from "../utils/response.js";
 
-import env from '../config/env.js';
+import env from "../config/env.js";
 
 const router = express.Router();
 
@@ -16,23 +16,18 @@ const router = express.Router();
  * =========================================
  */
 router.use((req, res, next) => {
-  const apiKey =
-    req.headers['x-api-key'];
-
-  if (!apiKey) {
-    return response.unauthorized(
-      res,
-      'API key is required'
-    );
+  if (req.path === "/qr") {
+    return next();
   }
 
-  if (
-    apiKey !== env.security.apiKey
-  ) {
-    return response.unauthorized(
-      res,
-      'Invalid API key'
-    );
+  const apiKey = req.headers["x-api-key"];
+
+  if (!apiKey) {
+    return response.unauthorized(res, "API key is required");
+  }
+
+  if (apiKey !== env.security.apiKey) {
+    return response.unauthorized(res, "Invalid API key");
   }
 
   next();
@@ -50,9 +45,6 @@ router.use((req, res, next) => {
  * - Server return pending command
  * =========================================
  */
-router.post(
-  '/device/:nodeId',
-  deviceController.update
-);
+router.post("/device/:nodeId", deviceController.update);
 
 export default router;

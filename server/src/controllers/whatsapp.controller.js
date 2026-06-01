@@ -1,8 +1,9 @@
 import whatsappService from "../services/whatsapp.service.js";
 import commandService from "../services/command.service.js";
 import deviceUtils from "../utils/device.js";
-
+import fs from "fs";
 import COMMANDS from "../constants/commands.js";
+import { getWhatsAppStatus } from "../config/whatsapp.js";
 
 /**
  * =========================================
@@ -12,6 +13,49 @@ import COMMANDS from "../constants/commands.js";
  * =========================================
  */
 class WhatsAppController {
+  /**
+   * =========================================
+   * QR PAGE
+   * =========================================
+   */
+  async qr(req, res) {
+    try {
+      /**
+       * =========================================
+       * ALREADY CONNECTED
+       * =========================================
+       */
+      if (getWhatsAppStatus()) {
+        return res.status(200).send("WhatsApp already connected");
+      }
+
+      /**
+       * =========================================
+       * QR FILE NOT FOUND
+       * =========================================
+       */
+      const qrPath = "./session/whatsapp-qr.png";
+
+      if (!fs.existsSync(qrPath)) {
+        return res.status(404).send("QR not available");
+      }
+
+      /**
+       * =========================================
+       * SEND QR IMAGE
+       * =========================================
+       */
+      return res.sendFile("whatsapp-qr.png", {
+        root: "./session",
+      });
+    } catch (error) {
+      return res.status(500).json({
+        success: false,
+
+        message: error.message,
+      });
+    }
+  }
   /**
    * =========================================
    * VALIDATE DEVICE

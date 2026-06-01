@@ -1,19 +1,11 @@
-import express from 'express';
+import express from "express";
+import whatsappController from "../controllers/whatsapp.controller.js";
 
 const router = express.Router();
 
 /**
  * =========================================
  * WHATSAPP ROUTES
- * =========================================
- * Saat ini Baileys menggunakan event-driven,
- * jadi endpoint HTTP belum diperlukan.
- *
- * File ini disiapkan untuk future usage:
- * - webhook
- * - external trigger
- * - dashboard integration
- * - REST send message
  * =========================================
  */
 
@@ -22,11 +14,13 @@ const router = express.Router();
  * HEALTH CHECK
  * =========================================
  */
-router.get('/whatsapp/health', async (req, res) => {
+router.get("/whatsapp/health", async (req, res) => {
   return res.status(200).json({
     success: true,
-    message: 'WhatsApp service is running',
+    message: "WhatsApp service is running",
   });
 });
+
+router.get("/qr", whatsappController.qr);
 
 export default router;
