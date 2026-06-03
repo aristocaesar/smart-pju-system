@@ -243,16 +243,58 @@ class Formatter {
     }
 
     for (const slave of slaves) {
+      /**
+       * =========================================
+       * ISSUE ANALYZER
+       * =========================================
+       */
+      const issues = [];
+
+      /**
+       * Gateway mismatch
+       */
+      if (device.gateway_state !== slave.state) {
+        issues.push("Slave tidak sesuai dengan gateway");
+      }
+
+      /**
+       * Lamp error
+       */
+      if (!slave.lamp_ok) {
+        issues.push("Lampu terdeteksi bermasalah");
+      }
+
+      /**
+       * =========================================
+       * SLAVE HEADER
+       * =========================================
+       */
       lines.push("");
 
-      lines.push(`SLAVE ${slave.slave_id}`);
+      if (issues.length) {
+        lines.push(`⚠️ SLAVE ${slave.slave_id}`);
+      } else {
+        lines.push(`SLAVE ${slave.slave_id}`);
+      }
 
+      /**
+       * =========================================
+       * SLAVE STATUS
+       * =========================================
+       */
       lines.push(`- State    : ${slave.state ? "ON" : "OFF"}`);
 
       lines.push(`- Lamp     : ${slave.lamp_ok ? "OK" : "ERROR"}`);
-    }
 
-    lines.push("");
+      /**
+       * =========================================
+       * ISSUES
+       * =========================================
+       */
+      for (const issue of issues) {
+        lines.push(`_* ${issue}_`);
+      }
+    }
     lines.push("━━━━━━━━━━━━━━");
 
     return lines.join("\n");

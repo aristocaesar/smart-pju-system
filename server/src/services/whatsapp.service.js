@@ -1,4 +1,7 @@
 import { getWhatsAppSocket } from "../config/whatsapp.js";
+import formatter from "../utils/formatter.js";
+
+import env from "../config/env.js";
 
 /**
  * =========================================
@@ -11,6 +14,16 @@ import { getWhatsAppSocket } from "../config/whatsapp.js";
  * =========================================
  */
 class WhatsAppService {
+  /**
+   * =========================================
+   * SEND TO ALL
+   * =========================================
+   */
+  async sendToAll(message) {
+    for (const jid of env.whatsapp.allowedNumbers) {
+      await this.sendMessage(jid, message);
+    }
+  }
   /**
    * =========================================
    * FORMAT NUMBER
@@ -45,7 +58,7 @@ class WhatsAppService {
       cleaned = "62" + cleaned.substring(1);
     }
 
-    return `${cleaned}@s.whatsapp.net`;
+    return `${cleaned}@lid`;
   }
 
   /**

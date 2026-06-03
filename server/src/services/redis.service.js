@@ -1,4 +1,4 @@
-import redis from '../config/redis.js';
+import redis from "../config/redis.js";
 
 /**
  * =========================================
@@ -23,19 +23,12 @@ class RedisService {
     const payload = JSON.stringify(value);
 
     if (ttl) {
-      return await redis.set(
-        key,
-        payload,
-        {
-          EX: ttl,
-        }
-      );
+      return await redis.set(key, payload, {
+        EX: ttl,
+      });
     }
 
-    return await redis.set(
-      key,
-      payload
-    );
+    return await redis.set(key, payload);
   }
 
   /**
@@ -46,8 +39,7 @@ class RedisService {
    * =========================================
    */
   async get(key) {
-    const data =
-      await redis.get(key);
+    const data = await redis.get(key);
 
     if (!data) {
       return null;
@@ -80,10 +72,7 @@ class RedisService {
    * =========================================
    */
   async expire(key, ttl) {
-    return await redis.expire(
-      key,
-      ttl
-    );
+    return await redis.expire(key, ttl);
   }
 
   /**
@@ -103,13 +92,9 @@ class RedisService {
    * =========================================
    */
   async setCommand(nodeId, command) {
-    const key =
-      `command:${nodeId}`;
+    const key = `command:${nodeId}`;
 
-    return await this.set(
-      key,
-      command
-    );
+    return await this.set(key, command);
   }
 
   /**
@@ -120,11 +105,9 @@ class RedisService {
    * =========================================
    */
   async popCommand(nodeId) {
-    const key =
-      `command:${nodeId}`;
+    const key = `command:${nodeId}`;
 
-    const command =
-      await this.get(key);
+    const command = await this.get(key);
 
     if (!command) {
       return null;
@@ -140,19 +123,10 @@ class RedisService {
    * SET DEVICE STATE
    * =========================================
    */
-  async setDeviceState(
-    nodeId,
-    payload,
-    ttl
-  ) {
-    const key =
-      `device:${nodeId}`;
+  async setDeviceState(nodeId, payload, ttl) {
+    const key = `device:${nodeId}`;
 
-    return await this.set(
-      key,
-      payload,
-      ttl
-    );
+    return await this.set(key, payload, ttl);
   }
 
   /**
@@ -161,10 +135,27 @@ class RedisService {
    * =========================================
    */
   async getDeviceState(nodeId) {
-    const key =
-      `device:${nodeId}`;
+    const key = `device:${nodeId}`;
 
     return await this.get(key);
+  }
+
+  /**
+   * =========================================
+   * INCREMENT
+   * =========================================
+   */
+  async increment(key) {
+    return await redis.incr(key);
+  }
+
+  /**
+   * =========================================
+   * DELETE
+   * =========================================
+   */
+  async delete(key) {
+    return await redis.del(key);
   }
 }
 
