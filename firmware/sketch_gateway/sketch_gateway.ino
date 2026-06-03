@@ -73,7 +73,7 @@ static const uint32_t STATE_REFRESH_INTERVAL_MS  = 5000;
 // SERVER CONFIGURATION
 // =========================================================
 
-static const char* SERVER_BASE_URL = "http://pju.biz.id/api/device/";
+static const char* SERVER_BASE_URL = "https://pju.biz.id/api/device/";
 
 static const char* API_KEY = "LPJU_IOT_2026";
 
@@ -98,8 +98,8 @@ static const uint8_t MASTER_RX_PIN = 19;
 static const uint8_t MASTER_TX_PIN = 18;
 
 // GPS UART
-static const uint8_t GPS_RX_PIN = 14;
-static const uint8_t GPS_TX_PIN = 13;
+static const uint8_t GPS_RX_PIN = 32;
+static const uint8_t GPS_TX_PIN = 33;
 
 // I2C
 static const uint8_t I2C_SDA_PIN = 21;
@@ -173,8 +173,12 @@ bool currentRelayState   = false;
 bool isGpsValid          = false;
 
 String currentTimeString = "--:--:--";
+
 String latitudeString    = "0.000000";
 String longitudeString   = "0.000000";
+int gpsSatelliteCount = 0;
+float gpsHdopValue = 0;
+
 String latestAckData     = "NO DATA";
 
 unsigned long lastLcdUpdateMillis    = 0;
@@ -220,16 +224,29 @@ int convertToSeconds(int hour, int minute, int second);
 // =========================================================
 
 /**
- * Display boot information on LCD.
+ * Display boot information
  */
 void initializeLCD()
 {
     lcd.init();
     lcd.backlight();
+    lcd.clear();
+
+    lcd.setCursor(3, 0);
+    lcd.print("PJU SYSTEM");
+
+    lcd.setCursor(0, 1);
+    lcd.print("[");
+    lcd.setCursor(15, 1);
+    lcd.print("]");
+
+    for (int i = 1; i < 15; i++) {
+        lcd.setCursor(i, 1);
+        lcd.print((char)255);
+        delay(150);
+    }
 
     lcd.clear();
-    lcd.setCursor(0, 0);
-    lcd.print("PJU SYSTEM");
 }
 
 /**
@@ -252,18 +269,27 @@ void updateLCD(bool forceUpdate)
 
     int activeSlaveCount = countActiveSlaves();
 
-    // Reset slide page if slave count changes
     if (activeSlaveCount != previousSlaveCount)
     {
         lcdPageIndex = 0;
         previousSlaveCount = activeSlaveCount;
     }
 
-    int totalPages = (activeSlaveCount == 0)
-                     ? 2
-                     : (1 + activeSlaveCount);
+    int totalPages = 2;
 
-    // Automatic page rotation
+    if (currentControlMode == MODE_SCHEDULE)
+    {
+        totalPages += 2;
+    }
+
+    // PZEM PAGE
+    totalPages += 4;
+
+    // GPS PAGE
+    totalPages += 2;
+    
+    totalPages += activeSlaveCount;
+
     if (millis() - lastLcdSlideMillis >= LCD_SLIDE_INTERVAL_MS)
     {
         lastLcdSlideMillis = millis();
@@ -301,6 +327,175 @@ void updateLCD(bool forceUpdate)
     }
 
     // =====================================================
+    // PAGE 1 : CONTROL MODE
+    // =====================================================
+    
+    if (lcdPageIndex == 1)
+    {
+        lcd.print("MODE :");
+    
+        lcd.print(
+            currentControlMode == MODE_MANUAL
+            ? "MANUAL"
+            : "SCHEDULE"
+        );
+    
+        return;
+    }
+
+    // =====================================================
+    // PAGE 2 : ON SCHEDULE
+    // =====================================================
+    
+    if (
+        currentControlMode == MODE_SCHEDULE &&
+        lcdPageIndex == 2
+    )
+    {
+        lcd.print("ON   :");
+    
+        lcd.print(
+            formatScheduleTime(
+                onHour,
+                onMinute,
+                onSecond
+            )
+        );
+    
+        return;
+    }
+    
+    // =====================================================
+    // PAGE 3 : OFF SCHEDULE
+    // =====================================================
+    
+    if (
+        currentControlMode == MODE_SCHEDULE &&
+        lcdPageIndex == 3
+    )
+    {
+        lcd.print("OFF  :");
+    
+        lcd.print(
+            formatScheduleTime(
+                offHour,
+                offMinute,
+                offSecond
+            )
+        );
+    
+        return;
+    }
+
+    // =====================================================
+    // PAGE PZEM OFFSET
+    // =====================================================
+    
+    int pzemPageOffset =
+        (currentControlMode == MODE_SCHEDULE)
+        ? 4
+        : 2;
+    
+    // =====================================================
+    // PAGE : VOLTAGE
+    // =====================================================
+    
+    if (lcdPageIndex == pzemPageOffset)
+    {
+        lcd.print("VOLT :");
+        lcd.print(voltageValue, 1);
+        lcd.print("V");
+    
+        return;
+    }
+    
+    // =====================================================
+    // PAGE : CURRENT
+    // =====================================================
+    
+    if (lcdPageIndex == pzemPageOffset + 1)
+    {
+        lcd.print("CURR :");
+        lcd.print(currentValue, 2);
+        lcd.print("A");
+    
+        return;
+    }
+    
+    // =====================================================
+    // PAGE : POWER
+    // =====================================================
+    
+    if (lcdPageIndex == pzemPageOffset + 2)
+    {
+        lcd.print("PWR  :");
+        lcd.print(powerValue, 1);
+        lcd.print("W");
+    
+        return;
+    }
+    
+    // =====================================================
+    // PAGE : ENERGY
+    // =====================================================
+    
+    if (lcdPageIndex == pzemPageOffset + 3)
+    {
+        lcd.print("ENG  :");
+        lcd.print(energyValue, 2);
+        lcd.print("kWh");
+        return;
+    }
+
+    // =====================================================
+    // PAGE GPS OFFSET
+    // =====================================================
+    
+    int gpsPageOffset =
+        pzemPageOffset + 4;
+    
+    // =====================================================
+    // PAGE : GPS SATELLITE
+    // =====================================================
+    
+    if (lcdPageIndex == gpsPageOffset)
+    {
+        lcd.print("G.SAT:");
+    
+        lcd.print(gpsSatelliteCount);
+    
+        return;
+    }
+    
+    // =====================================================
+    // PAGE : GPS HDOP
+    // =====================================================
+    
+    if (lcdPageIndex == gpsPageOffset + 1)
+    {
+        lcd.print("G.HDO:");
+    
+        if (gpsHdopValue <= 1)
+        {
+            lcd.print("EXCELLENT");
+        }
+        else if (gpsHdopValue <= 2)
+        {
+            lcd.print("GOOD");
+        }
+        else if (gpsHdopValue <= 5)
+        {
+            lcd.print("NORMAL");
+        }
+        else
+        {
+            lcd.print("WEAK");
+        }
+    
+        return;
+    }
+
+    // =====================================================
     // NO SLAVE AVAILABLE
     // =====================================================
 
@@ -325,7 +520,15 @@ void updateLCD(bool forceUpdate)
 
         activePageCounter++;
 
-        if (activePageCounter == lcdPageIndex)
+        int slavePageOffset =
+            (currentControlMode == MODE_SCHEDULE)
+            ? 10
+            : 8;
+        
+        if (
+            activePageCounter ==
+            (lcdPageIndex - slavePageOffset + 1)
+        )
         {
             lcd.print("SLV");
             lcd.print(slaveStatusList[i].slaveId);
@@ -354,16 +557,40 @@ void initializeWiFi()
 
     wifiManager.setConfigPortalTimeout(180);
 
+    // =====================================
+    // SHOW WAITING WIFI INFO
+    // =====================================
+
+    lcd.clear();
+
+    lcd.setCursor(0, 0);
+    lcd.print("PLEASE CONNECT :");
+
+    lcd.setCursor(0, 1);
+    lcd.print(WIFI_AP_SSID);
+
+    Serial.println();
+    Serial.println("WAITING WIFI CONFIGURATION");
+
+    // =====================================
+    // START AUTO CONNECT
+    // =====================================
+
     bool isConnected = wifiManager.autoConnect(
         WIFI_AP_SSID,
         WIFI_AP_PASSWORD
     );
+
+    // =====================================
+    // FAILED
+    // =====================================
 
     if (!isConnected)
     {
         Serial.println("WIFI CONNECTION FAILED");
 
         lcd.clear();
+
         lcd.setCursor(0, 0);
         lcd.print("WIFI FAILED");
 
@@ -372,12 +599,18 @@ void initializeWiFi()
         ESP.restart();
     }
 
+    // =====================================
+    // SUCCESS
+    // =====================================
+
     Serial.println();
     Serial.println("WIFI CONNECTED");
+
     Serial.print("IP ADDRESS : ");
     Serial.println(WiFi.localIP());
 
     lcd.clear();
+
     lcd.setCursor(0, 0);
     lcd.print("WIFI CONNECTED");
 
@@ -558,11 +791,15 @@ void switchToGPS()
 void updateGPSData()
 {
     switchToGPS();
-  
+
     while (sensorSerial.available())
     {
         gps.encode(sensorSerial.read());
     }
+
+    // =====================================
+    // LOCATION
+    // =====================================
 
     if (gps.location.isValid())
     {
@@ -574,6 +811,24 @@ void updateGPSData()
     else
     {
         isGpsValid = false;
+    }
+
+    // =====================================
+    // SATELLITES
+    // =====================================
+
+    if (gps.satellites.isValid())
+    {
+        gpsSatelliteCount = gps.satellites.value();
+    }
+
+    // =====================================
+    // HDOP
+    // =====================================
+
+    if (gps.hdop.isValid())
+    {
+        gpsHdopValue = gps.hdop.hdop();
     }
 }
 
@@ -1216,6 +1471,9 @@ void sendTelemetry()
     // =========================================
     // GPS
     // =========================================
+
+    doc["gps_satellites"] = gpsSatelliteCount;
+    doc["gps_hdop"] = gpsHdopValue;
 
     if (isGpsValid)
     {
