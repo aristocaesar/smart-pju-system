@@ -216,6 +216,9 @@ class Formatter {
      */
     lines.push("*# Location*");
 
+    lines.push(`- Satellites   : ${device.gps_satellites ?? 0}`);
+    lines.push(`- HDOP   : ${device.gps_hdop ?? 0}`);
+
     if (device.latitude && device.longitude) {
       lines.push(
         `https://maps.google.com/?q=${device.latitude},${device.longitude}`
