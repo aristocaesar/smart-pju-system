@@ -1,11 +1,11 @@
-import express from 'express';
-import cors from 'cors';
+import express from "express";
+import cors from "cors";
 
-import deviceRoutes from './routes/device.routes.js';
-import whatsappRoutes from './routes/whatsapp.routes.js';
+import deviceRoutes from "./routes/device.routes.js";
+import whatsappRoutes from "./routes/whatsapp.routes.js";
 
-import logger from './utils/logger.js';
-import response from './utils/response.js';
+import logger from "./utils/logger.js";
+import response from "./utils/response.js";
 
 const app = express();
 
@@ -20,7 +20,7 @@ const app = express();
  */
 app.use(
   express.json({
-    limit: '5mb',
+    limit: "5mb",
   })
 );
 
@@ -45,12 +45,9 @@ app.use(cors());
  */
 app.use((req, res, next) => {
   logger.info({
-    type: 'HTTP_REQUEST',
-
+    type: "HTTP_REQUEST",
     method: req.method,
-
     url: req.originalUrl,
-
     ip: req.ip,
   });
 
@@ -62,18 +59,18 @@ app.use((req, res, next) => {
  * ROUTES
  * =========================================
  */
-app.use('/api', deviceRoutes);
-app.use('/api', whatsappRoutes);
+app.use("/api", deviceRoutes);
+app.use("/api", whatsappRoutes);
 
 /**
  * =========================================
  * ROOT ENDPOINT
  * =========================================
  */
-app.get('/', (req, res) => {
+app.get("/", (req, res) => {
   return response.success(res, {
-    app: 'LPJU-IOT',
-    status: 'running',
+    app: "LPJU-IOT",
+    status: "running",
   });
 });
 
@@ -83,10 +80,7 @@ app.get('/', (req, res) => {
  * =========================================
  */
 app.use((req, res) => {
-  return response.notFound(
-    res,
-    'Endpoint not found'
-  );
+  return response.notFound(res, "Endpoint not found");
 });
 
 /**
@@ -96,18 +90,14 @@ app.use((req, res) => {
  */
 app.use((error, req, res, next) => {
   logger.error({
-    type: 'HTTP_ERROR',
+    type: "HTTP_ERROR",
 
     message: error.message,
 
     stack: error.stack,
   });
 
-  return response.error(
-    res,
-    'Internal server error',
-    500
-  );
+  return response.error(res, "Internal server error", 500);
 });
 
 export default app;
