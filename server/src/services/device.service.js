@@ -90,7 +90,7 @@ class DeviceService {
        * MATCH CONDITION
        * =========================================
        */
-      const isMismatch = gatewayState !== slave.state;
+      const isMismatch = gatewayState !== slave.lamp_ok;
 
       const counterKey = `fault:${nodeId}:slave:${slaveId}`;
 
